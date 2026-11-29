@@ -3,7 +3,8 @@
 Per video, in three passes over the standardized video, ``chunk_frames``
 canonical frames at a time:
 
-1. ``sam2``: cage keyframe masks per chunk.
+1. ``sam2``: cage keyframe masks (any segmenter kind; the stage keeps its
+   name), saved for ``evaluate segments``.
 2. ``detect``: each cage's frames (cropped, masked, padded to one size per
    cage) through its own tracker, whose state carries across chunks.
 3. ``classify``: after confidence filtering and gap fill over the whole
@@ -58,6 +59,7 @@ from bird_cv.inference.protocols import (
     StreamingDetector,
 )
 from bird_cv.inference.registry import InferenceModels
+from bird_cv.segmentation.cage_masks import save_keyframes
 from bird_cv.preprocessing.standardize import (
     expected_standard_frames,
     standardize_video,
@@ -131,34 +133,35 @@ def infer_video(
     approx_frames = video_header(std_path)[1]
 
     # Pass 1: cage masks
-    masks = CageMasks()
-    n_frames = 0
     with timer.stage(camera_id, video_id, "sam2", frames=approx_frames):
-        for start, frames in iter_chunks(std_path, cfg.chunk_frames):
-            masks.add(segmenter.segment_chunk(frames, start))
-            n_frames = start + len(frames)
-    if n_frames == 0:
+        keyframes = segmenter.segment_video(std_path, cfg.chunk_frames)
+    if not keyframes:
         print(f"{raw_video_path}: standardized video has no frames")
         predictions = pl.DataFrame(schema=PREDICTION_SCHEMA)
         _write_parquet(predictions, out_path)
         return predictions
+    save_keyframes(out.segments(camera_id, video_id), keyframes)
+    masks = CageMasks()
+    masks.add(keyframes)
     shapes = masks.cage_frame_shapes()
     cage_ids = masks.cage_ids
 
     if detector is None:
+        # The segmenter needn't read every frame, so count them here
+        n_frames = sum(len(f) for _, f in iter_chunks(std_path, cfg.chunk_frames))
         boxes: dict[str, list[Detection | None]] = {
             c: [None] * n_frames for c in cage_ids
         }
         centers: dict[str, dict[int, tuple[float, float]]] = {}
     else:
-        boxes = _track(
+        boxes, n_frames = _track(
             detector,
             camera_id,
             video_id,
             std_path,
             masks,
             shapes,
-            n_frames,
+            approx_frames,
             cfg,
             timer,
             out,
@@ -222,21 +225,24 @@ def _track(
     std_path: Path,
     masks: CageMasks,
     shapes: dict[str, tuple[int, int]],
-    n_frames: int,
+    approx_frames: int,
     cfg: InferConfig,
     timer: StageTimer,
     out: InferRun,
-) -> dict[str, list[Detection | None]]:
+) -> tuple[dict[str, list[Detection | None]], int]:
     """Pass 2: track each cage with its own tracker, then filter and gap fill.
 
-    Writes the raw detections; returns each cage's box per canonical frame.
+    Writes the raw detections; returns each cage's box per canonical frame
+    and the video's frame count.
     """
     cage_ids = masks.cage_ids
     trackers = {c: detector.frame_tracker() for c in shapes}
     detections: dict[str, list[Detection]] = {c: [] for c in cage_ids}
     empty: dict[str, set[int]] = {c: set() for c in cage_ids}
-    with timer.stage(camera_id, video_id, "detect", frames=n_frames):
+    n_frames = 0
+    with timer.stage(camera_id, video_id, "detect", frames=approx_frames):
         for start, frames in iter_chunks(std_path, cfg.chunk_frames):
+            n_frames = start + len(frames)
             for cage_id, tracker in trackers.items():
                 idx: list[int] = []
                 crops: list[np.ndarray] = []
@@ -255,7 +261,7 @@ def _track(
     _write_detections(
         detections, camera_id, video_id, out.detections(camera_id, video_id)
     )
-    return {
+    boxes = {
         c: fill_gaps(
             detections[c],
             n_frames,
@@ -265,6 +271,7 @@ def _track(
         )
         for c in cage_ids
     }
+    return boxes, n_frames
 
 
 def _expected_frames(

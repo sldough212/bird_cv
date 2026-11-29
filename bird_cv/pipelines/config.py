@@ -87,6 +87,11 @@ class PrepareConfig:
     # (standardize_video's max_frames); None if uncapped. Expected standardized
     # frame counts are computed from raw headers with it.
     standardized_max_frames: int | None = 900
+    # Cage-detector frames per raw video (only with [models.cage_detector]).
+    cage_frames_per_video: int = 3
+    # The sam2 inference run (infer/{id}) whose saved masks the cage
+    # detector trains on and `evaluate segments` scores against.
+    cage_masks_run_id: str | None = None
 
     def relabeler(self) -> Relabeler:
         """The ``relabel`` relabeler, built with ``relabel_options``."""
@@ -100,7 +105,9 @@ class SegmenterSpec:
     Attributes:
         kind: Registry key in :mod:`bird_cv.inference.registry`, e.g.
             ``"sam2"`` (prompted from ``path_to_segmentation_configs``, model
-            ``sam_model_id``) or ``"whole_frame"`` (one cage per frame).
+            ``sam_model_id``), ``"yolo_cages"`` (the ``[models.cage_detector]``
+            model, no prompts; ADR 0007) or ``"whole_frame"`` (one cage per
+            frame).
         options: Constructor arguments of that segmenter.
     """
 
@@ -226,7 +233,9 @@ class ModelsConfig:
 
     Holds one :class:`ModelSpec` per role, as the optional tables
     ``[models.detector]`` and ``[models.classifier]``; training and
-    inference both use them.
+    inference both use them. ``[models.cage_detector]`` is opt-in: the role
+    exists only if the table does, starting from
+    :func:`optional_role_defaults`.
     """
 
     detector: ModelSpec = field(
@@ -259,6 +268,7 @@ class ModelsConfig:
             tune_options={"cpus_per_trial": 8, "grace_period": 2},
         )
     )
+    cage_detector: ModelSpec | None = None
 
     def roles(self) -> dict[str, ModelSpec]:
         """Every role in use (a :class:`ModelSpec` field), by name.
@@ -307,6 +317,15 @@ def _role_spec(where: str, kind: str, default: ModelSpec, table: dict) -> dict:
     return spec
 
 
+def optional_role_defaults() -> dict[str, ModelSpec]:
+    """Defaults of the roles that exist only when their table is set."""
+    return {
+        "cage_detector": ModelSpec(
+            kind="yolo_seg", pretrained="yolo11s-seg.pt", epochs=60, tune=False
+        )
+    }
+
+
 def _convert_models_config(table: dict, dec_hook) -> ModelsConfig:
     """Build :class:`ModelsConfig`, merging role tables onto their defaults.
 
@@ -326,7 +345,8 @@ def _convert_models_config(table: dict, dec_hook) -> ModelsConfig:
             ``infer_options``, a relative ``checkpoint``, or a malformed
             ``search_space`` entry.
     """
-    defaults = ModelsConfig().roles()
+    optional = optional_role_defaults()
+    defaults = ModelsConfig().roles() | {r: optional[r] for r in table if r in optional}
     unknown = set(table) - set(defaults)
     if unknown:
         raise ValueError(f"Unknown keys in [models]: {sorted(unknown)}")
