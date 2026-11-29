@@ -2,7 +2,8 @@
 # Submit the whole pipeline as afterok-chained SLURM jobs:
 # prepare -> build datasets -> train each [models] role (+ model metrics)
 # -> val-sweep inference array -> evaluate sweep -> test inference at the
-# chosen setting -> evaluate test.
+# chosen setting -> evaluate test (+ cage masks vs a sam2 run's, with
+# [models.cage_detector]).
 #
 #   bash slurm_scripts/submit.sh [--smoke] [--dataset ID] [PREPARE_ARGS...]
 #
@@ -98,6 +99,13 @@ eval_test=$(sbatch --parsable $(log evaluate_test) "${DEP[@]}" "afterok:$infer_t
 JOBS+=("$sweep" "$eval_sweep" "$infer_test" "$eval_test")
 echo "infer_sweep=$sweep ($N_SWEEP settings) evaluate_sweep=$eval_sweep"
 echo "infer_test=$infer_test evaluate_test=$eval_test"
+# Cage masks vs the sam2 run's, only with the opt-in cage detector (ADR 0007)
+if [[ " $ROLES " == *" cage_detector "* ]]; then
+    eval_segments=$(sbatch --parsable $(log evaluate_segments) "${DEP[@]}" "afterok:$infer_test" \
+        slurm_scripts/run_evaluate.sh segments "${RUN[@]}")
+    JOBS+=("$eval_segments")
+    echo "evaluate_segments=$eval_segments"
+fi
 echo "Logs: $LOGS"
 echo "Dataset: $BASE/datasets/${DATASET:-$RUN_ID}"
 echo "Predictions: $INFER_DIR/{val_sweep,test}  Sweep: $SWEEP_DIR  Test: $TEST_DIR"
