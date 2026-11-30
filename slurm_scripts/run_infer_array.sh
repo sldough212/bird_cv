@@ -3,7 +3,7 @@
 # Do NOT put a comment after the shebang, this will cause an error.
 #SBATCH --account=passerinagenome
 #SBATCH --job-name=infer
-#SBATCH --time=12:00:00
+#SBATCH --time=3-00:00:00
 #SBATCH --partition=mb-l40s,mb-a30,mb-h100,mb-a6000
 #SBATCH --gres=gpu:1
 #SBATCH --mem=64G

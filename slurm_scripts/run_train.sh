@@ -6,7 +6,7 @@
 #   sbatch slurm_scripts/run_train.sh classifier --hyperparameters RUN_DIR/best_hyperparameters.json
 #SBATCH --account=passerinagenome
 #SBATCH --job-name=train
-#SBATCH --time=48:00:00
+#SBATCH --time=3-00:00:00
 #SBATCH --mem=64G
 #SBATCH --cpus-per-task=8
 #SBATCH --partition=mb-l40s,mb-a30,mb-h100,mb-a6000

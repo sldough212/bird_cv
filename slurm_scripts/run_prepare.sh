@@ -1,6 +1,6 @@
 #!/bin/bash
 #SBATCH --account=passerinagenome
-#SBATCH --time=2:00:00
+#SBATCH --time=3-00:00:00
 #SBATCH --mem=32G
 #SBATCH --cpus-per-task=4
 

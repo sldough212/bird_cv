@@ -5,7 +5,7 @@
 #   sbatch slurm_scripts/run_build_datasets.sh --dataset DATASET_ID --role detector
 # CPU only: frames are decoded and written as JPEGs, no model runs.
 #SBATCH --account=passerinagenome
-#SBATCH --time=12:00:00
+#SBATCH --time=3-00:00:00
 #SBATCH --mem=64G
 #SBATCH --cpus-per-task=1
 

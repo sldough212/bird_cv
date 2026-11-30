@@ -4,7 +4,7 @@
 #   sbatch slurm_scripts/run_evaluate.sh test --run-id ID [--dataset DATASET_ID]
 #   sbatch --gres=gpu:1 --partition=mb-l40s,mb-a30,mb-h100,mb-a6000 slurm_scripts/run_evaluate.sh model --role classifier --run-id TRAIN_RUN_ID [--dataset DATASET_ID]
 #SBATCH --account=passerinagenome
-#SBATCH --time=6:00:00
+#SBATCH --time=3-00:00:00
 #SBATCH --mem=64G
 #SBATCH --cpus-per-task=4
 
