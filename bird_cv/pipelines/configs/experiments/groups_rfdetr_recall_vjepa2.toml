@@ -1,0 +1,81 @@
+# groups_rfdetr_vjepa2 with a detector trained for recall on new, lower-
+# resolution cameras: RF-DETR Medium at 640 px, epoch kept by val recall
+# (mAR), early stopping, and augmentation that downscales and recompresses
+# frames (analysis/detector_recall). Fresh run (ADR 0004):
+#   CONFIG=bird_cv/pipelines/configs/experiments/THIS.toml bash slurm_scripts/submit.sh
+# Every experiment shares path_to_base_output, so prepare links a run to an
+# existing dataset with the same key instead of rebuilding it (ADR 0006).
+# config.toml documents every key; only what this experiment needs is set.
+
+path_to_base_output = "/gscratch/pdoughe1/full_pipeline/pipeline_run"
+path_to_raw_videos = "/gscratch/pdoughe1/videos/2021_bunting_clips"
+path_to_segmentation_configs = "/gscratch/pdoughe1/segmentation_configs/configs"
+sam_model_id = "facebook/sam2.1-hiera-large"
+detect_project_name = "Detect"
+classify_project_name = "Classify"
+
+# Required by the legacy Label Studio pipelines only; unused here.
+[detect]
+path_to_yolo = "/gscratch/pdoughe1/full_pipeline/20260817/detect/output/20260901_011549/bird_yolo/weights/best.pt"
+path_to_yolo_config = "/home/pdoughe1/bird_cv/bird_cv/detection/detect_birds.yaml"
+path_to_tracker_config = "/home/pdoughe1/bird_cv/bird_cv/detection/tracker.yaml"
+
+[classify]
+path_to_mae = "/gscratch/pdoughe1/20260415_163412/training/videomae_behavior/best"
+
+[prepare]
+relabel = "activity_groups"
+relabel_options = { head_move_restful_max_frames = 15 }
+split_ratio = { train = 0.6, val = 0.2, test = 0.2 }
+
+[evaluate]
+# Tracker output never goes under 0.25 (track_high_thresh / new_track_thresh),
+# so lower det_conf changes nothing; long gaps recover blind stretches
+# (analysis/detector_recall).
+sweep_det_conf = [0.25]
+sweep_gap_fill_frames = [16, 64, 128]
+
+[models.detector]
+kind = "rfdetr"
+infer_options = { tracker_path = "/home/pdoughe1/bird_cv/bird_cv/detection/tracker.yaml" }
+
+[models.detector.rfdetr]
+# Trains on the yolo dataset; no tuning (ADR 0010).
+pretrained = "RFDETRMedium"
+epochs = 100
+# Keep under tracker.yaml track_low_thresh.
+infer_options = { threshold = 0.05 }
+
+[models.detector.rfdetr.options]
+# Effective batch 16 as before, smaller per step for Medium at 640 px.
+batch_size = 4
+grad_accum_steps = 4
+resolution = 640
+best_model_metric = "mar"
+early_stopping = true
+early_stopping_patience = 15
+early_stopping_use_ema = true
+# Kornia (picked automatically on GPU) lacks Downscale and ImageCompression.
+augmentation_backend = "albumentations"
+
+[models.detector.rfdetr.options.aug_config]
+HorizontalFlip = { p = 0.5 }
+RandomBrightnessContrast = { brightness_limit = 0.2, contrast_limit = 0.2, p = 0.5 }
+# Lower-resolution birds: shrink to 25-75% and scale back up.
+Downscale = { scale_range = [0.25, 0.75], p = 0.5 }
+ImageCompression = { quality_range = [30, 90], p = 0.3 }
+
+[models.classifier]
+kind = "vjepa2"
+
+[models.classifier.vjepa2]
+pretrained = "facebook/vjepa2-vitl-fpc64-256"
+epochs = 10
+# 256 px bird crops, recropped from the cage videos (ADR 0011).
+options = { num_frames = 16, input_size = 256, batch_size = 8 }
+tune_options = { cpus_per_trial = 8, grace_period = 2 }
+
+[models.classifier.vjepa2.search_space]
+lr = { type = "loguniform", lower = 1e-5, upper = 1e-3 }
+weight_decay = { type = "loguniform", lower = 1e-4, upper = 1e-1 }
+class_weighted_loss = { type = "choice", values = [true, false] }

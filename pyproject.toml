@@ -31,7 +31,7 @@ dependencies = [
     "tzdata>=2026,<2027",
     "sam-2",
     "label-studio-ml",
-    "rfdetr[train]>=1.12.1,<2",
+    "rfdetr[train,augment]>=1.12.1,<2",
 ]
 
 [dependency-groups]
