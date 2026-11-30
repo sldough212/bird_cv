@@ -98,9 +98,8 @@ def train_rfdetr(
 ) -> dict[str, Any]:
     """Train RF-DETR once and score its best checkpoint on val presence F1.
 
-    RF-DETR keeps its best epoch by EMA val mAP, or mAR with
-    ``best_model_metric = "mar"`` (``checkpoint_best_total.pth``); the score
-    goes to ``selection.parquet`` like YOLO's candidates.
+    RF-DETR keeps its best epoch by EMA val mAP (``checkpoint_best_total.pth``);
+    the score goes to ``selection.parquet`` like YOLO's candidates.
 
     Args:
         dataset_root: YOLO-format dataset; ``data.yaml`` is written into it.
@@ -131,9 +130,7 @@ def train_rfdetr(
     pl.DataFrame(
         [{"candidate": run_dir.name, "checkpoint": str(checkpoint)} | metrics]
     ).with_columns(
-        within_run_selection=pl.lit(
-            f"rfdetr_val_{train_options.get('best_model_metric', 'map')}"
-        ),
+        within_run_selection=pl.lit("rfdetr_val_map"),
         between_run_selection=pl.lit("val_presence_f1"),
     ).write_parquet(TrainRun(run_dir).selection)
     return {"checkpoint": checkpoint} | metrics
