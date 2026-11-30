@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 from unittest.mock import patch
 from typing import Dict, Any, Tuple, Optional
+from urllib.parse import quote
 import numpy as np
 import polars as pl
 
@@ -212,3 +213,44 @@ def test_stream_annotations_to_yolo(
     content = label_files[0].read_text().strip()
     assert content.startswith("0 ")
     assert len(content.split()) == 5
+
+
+@pytest.mark.parametrize(
+    "camera, video",
+    [
+        ("I32,I18", "00.00.00-00.08.00[R][0@0][0]"),
+        ("I36,L23", "LocalRecord7C_album_local_cache 2"),
+    ],
+)
+@patch(
+    "bird_cv.preprocessing.annotations_to_yolo.cv2.VideoCapture",
+    side_effect=lambda *_: MockCapture(),
+)
+def test_process_item_decodes_escaped_cage_video_urls(
+    mock_videocap, tmp_path: Path, sample_item: Dict[str, Any], camera: str, video: str
+) -> None:
+    """A Label Studio URL with escaped brackets, @ or spaces matches the guidance ids."""
+    videos_dir = tmp_path / "cage_videos"
+    (videos_dir / camera / video).mkdir(parents=True)
+    (tmp_path / "images" / "train").mkdir(parents=True)
+    (tmp_path / "labels" / "train").mkdir(parents=True)
+    pl.DataFrame(
+        {
+            "target_frames": [[1, 2]],
+            "video_path": [f"{camera}/{video}.mp4"],
+            "fps": [10],
+            "split": ["train"],
+        }
+    ).write_parquet(tmp_path / "guidance.parquet")
+    sample_item["data"]["video"] = (
+        f"/data/local-files/?d=gscratch/run/cage_videos/{quote(camera)}/{quote(video)}/0.mp4"
+    )
+
+    process_item(
+        item=sample_item,
+        path_to_videos=videos_dir,
+        path_to_output=tmp_path,
+        path_to_guidance=tmp_path / "guidance.parquet",
+    )
+
+    assert len(list((tmp_path / "images" / "train").glob("*.jpg"))) == 2

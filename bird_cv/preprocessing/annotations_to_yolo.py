@@ -7,6 +7,7 @@ from tqdm import tqdm
 from functools import partial
 from collections import defaultdict
 from typing import Any, Dict, Optional
+from urllib.parse import unquote
 import polars as pl
 
 from bird_cv.preprocessing.crop import crop_bird, smooth_centers
@@ -98,12 +99,8 @@ def process_item(
         full_video_path = get_local_path(item["data"]["video"])
         video_path = str(full_video_path)
     else:
-        # Get video path and clean it
-        video_path = (
-            item["data"]["video"]
-            .split(f"{path_to_videos.name}/")[-1]
-            .replace("%2C", ",")
-        )
+        # Get video path and URL-decode it, as the guidance ids are
+        video_path = unquote(item["data"]["video"].split(f"{path_to_videos.name}/")[-1])
         full_video_path = path_to_videos / video_path
 
         # Where the annotation filenames are based
