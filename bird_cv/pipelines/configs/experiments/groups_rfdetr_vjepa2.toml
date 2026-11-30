@@ -26,6 +26,13 @@ relabel = "activity_groups"
 relabel_options = { head_move_restful_max_frames = 15 }
 split_ratio = { train = 0.6, val = 0.2, test = 0.2 }
 
+[evaluate]
+# Tracker output never goes under 0.25 (track_high_thresh / new_track_thresh),
+# so lower det_conf changes nothing; long gaps recover blind stretches
+# (PR #72).
+sweep_det_conf = [0.25]
+sweep_gap_fill_frames = [16, 64, 128]
+
 [models.detector]
 kind = "rfdetr"
 infer_options = { tracker_path = "/home/pdoughe1/bird_cv/bird_cv/detection/tracker.yaml" }

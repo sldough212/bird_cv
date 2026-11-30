@@ -4,6 +4,7 @@ import polars as pl
 import pytest
 
 from bird_cv.core.labels import Behaviors
+from bird_cv.evaluation.e2e import evaluate_e2e
 from bird_cv.evaluation.metrics import (
     detection_presence_metrics,
     frame_metrics,
@@ -86,3 +87,13 @@ def test_detection_presence_hand_computed() -> None:
     # 4 true boxes, 2 misses, 2 false positives, no switches.
     assert mot["mota"].item() == pytest.approx(1 - (2 + 2) / 4)
     assert not math.isnan(mot["idf1"].item())
+
+
+def test_e2e_loose_presence_counts_rough_boxes() -> None:
+    # IoU 1/3: a miss at 0.5, a hit at 0.25
+    truth = _boxes([(0.0, 0.0, 0.5, 0.5)]).with_columns(label=pl.lit("restful"))
+    pred = _boxes([(0.25, 0.0, 0.5, 0.5)]).with_columns(label=pl.lit("restful"))
+
+    s = evaluate_e2e(truth, pred, ["restful", "no_bird"], with_mot=False).summary()
+
+    assert (s["presence_recall"], s["presence_loose_recall"]) == (0.0, 1.0)

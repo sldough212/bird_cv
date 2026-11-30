@@ -139,6 +139,8 @@ class EvaluateConfig:
     """Configuration for evaluation. Optional ``[evaluate]`` TOML table."""
 
     iou_threshold: float = 0.5
+    # Also report presence at this looser IoU (presence_loose_*).
+    loose_iou_threshold: float = 0.25
     sweep_gap_fill_frames: list[int] = field(default_factory=lambda: [0, 8, 16])
     sweep_det_conf: list[float] = field(default_factory=lambda: [0.05, 0.25, 0.5])
     # Inputs and outputs are located by bird_cv.core.layout.Layout.
