@@ -1,7 +1,7 @@
 # groups_rfdetr_vjepa2 with a detector trained for recall on new, lower-
 # resolution cameras: RF-DETR Medium at 640 px, early stopping, and
 # augmentation that downscales and recompresses
-# frames (analysis/detector_recall). Fresh run (ADR 0004):
+# frames (PR #72). Fresh run (ADR 0004):
 #   CONFIG=bird_cv/pipelines/configs/experiments/THIS.toml bash slurm_scripts/submit.sh
 # Every experiment shares path_to_base_output, so prepare links a run to an
 # existing dataset with the same key instead of rebuilding it (ADR 0006).
@@ -31,7 +31,7 @@ split_ratio = { train = 0.6, val = 0.2, test = 0.2 }
 [evaluate]
 # Tracker output never goes under 0.25 (track_high_thresh / new_track_thresh),
 # so lower det_conf changes nothing; long gaps recover blind stretches
-# (analysis/detector_recall).
+# (PR #72).
 sweep_det_conf = [0.25]
 sweep_gap_fill_frames = [16, 64, 128]
 
