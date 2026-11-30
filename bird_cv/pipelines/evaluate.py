@@ -205,6 +205,7 @@ def run_evaluate(
                 predictions,
                 cfg.behaviors.classes,
                 ev.iou_threshold,
+                ev.loose_iou_threshold,
                 with_detection=with_detection,
             )
             print(sweep)
@@ -229,6 +230,7 @@ def run_evaluate(
                 load_predictions(pred_dir),
                 cfg.behaviors.classes,
                 ev.iou_threshold,
+                ev.loose_iou_threshold,
                 with_detection=with_detection,
             )
             print(json.dumps(result.summary(), indent=2, default=float))

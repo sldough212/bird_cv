@@ -116,6 +116,8 @@ class E2EResult:
         frame: Pooled frame-level classification scores (headline macro-F1).
         per_camera: Frame macro-F1 per camera.
         detection: Presence precision/recall/F1 and mean IoU.
+        detection_loose: The same at the looser IoU threshold, a check that
+            boxes are roughly right even where they miss the strict one.
         mot: MOT metrics per cage plus a pooled ``"all"`` row.
         n_frames_without_prediction: Ground-truth frames with no
             prediction row (scored as misses).
@@ -124,6 +126,7 @@ class E2EResult:
     frame: ClassificationMetrics
     per_camera: pl.DataFrame
     detection: dict[str, float | int]
+    detection_loose: dict[str, float | int]
     mot: pl.DataFrame
     n_frames_without_prediction: int
 
@@ -138,6 +141,10 @@ class E2EResult:
             self.frame.summary()
             | {"n_frames_without_prediction": self.n_frames_without_prediction}
             | {f"presence_{k}": v for k, v in self.detection.items()}
+            | {
+                f"presence_loose_{k}": self.detection_loose[k]
+                for k in ("precision", "recall", "f1")
+            }
             | mot
         )
 
@@ -147,6 +154,7 @@ def evaluate_e2e(
     pred: pl.DataFrame,
     classes: Sequence[str],
     iou_threshold: float = 0.5,
+    loose_iou_threshold: float = 0.25,
     with_mot: bool = True,
     with_detection: bool = True,
 ) -> E2EResult:
@@ -159,6 +167,8 @@ def evaluate_e2e(
             are ignored.
         classes: Class vocabulary (``Behaviors.classes``).
         iou_threshold: Minimum IoU for a presence hit. Defaults to 0.5.
+        loose_iou_threshold: Minimum IoU for a ``presence_loose_*`` hit.
+            Defaults to 0.25.
         with_mot: Also compute MOT metrics (slower). Defaults to ``True``.
         with_detection: False when no detector ran (ADR 0009): presence
             metrics are NaN and MOT is skipped, rather than scoring null
@@ -173,15 +183,18 @@ def evaluate_e2e(
         *KEY_COLUMNS, *[pl.col(f"{prefix}{c}").alias(c) for c in box_columns()]
     )
     pred_label = f"{prefix}label"
-    detection = detection_presence_metrics(
-        truth, pred_boxes, iou_threshold=iou_threshold
+    detection, detection_loose = (
+        detection_presence_metrics(truth, pred_boxes, iou_threshold=t)
+        for t in (iou_threshold, loose_iou_threshold)
     )
     if not with_detection:
         detection = {k: math.nan for k in detection}
+        detection_loose = {k: math.nan for k in detection_loose}
     return E2EResult(
         frame=frame_metrics(joined, classes, pred_col=pred_label),
         per_camera=per_camera_frame_metrics(joined, classes, pred_col=pred_label),
         detection=detection,
+        detection_loose=detection_loose,
         mot=mot_metrics(truth, pred_boxes)
         if with_mot and with_detection
         else pl.DataFrame(),
@@ -224,6 +237,7 @@ def run_sweep(
     predictions_by_setting: Mapping[tuple[int, float], pl.DataFrame],
     classes: Sequence[str],
     iou_threshold: float = 0.5,
+    loose_iou_threshold: float = 0.25,
     with_detection: bool = True,
 ) -> pl.DataFrame:
     """Score each (gap fill, det conf) setting on val, best first.
@@ -237,6 +251,7 @@ def run_sweep(
             ``(gap_fill_frames, det_conf)`` setting.
         classes: Class vocabulary (``Behaviors.classes``).
         iou_threshold: Minimum IoU for a presence hit.
+        loose_iou_threshold: As for :func:`evaluate_e2e`.
         with_detection: As for :func:`evaluate_e2e`.
 
     Returns:
@@ -250,6 +265,7 @@ def run_sweep(
             pred,
             classes,
             iou_threshold,
+            loose_iou_threshold,
             with_mot=False,
             with_detection=with_detection,
         )
