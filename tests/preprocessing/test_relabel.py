@@ -1,6 +1,6 @@
 from typing import Any
 
-from bird_cv.preprocessing.relabel import ActivityGroups
+from bird_cv.preprocessing.relabel import ActivityGroups, RestActivity
 
 
 def test_activity_groups_splits_head_move_by_span_length() -> None:
@@ -36,3 +36,13 @@ def test_activity_groups_splits_head_move_by_span_length() -> None:
     assert tasks[0]["annotations"][0]["result"][0]["value"]["timelinelabels"] == [
         "head_move"
     ]
+
+
+def test_rest_activity_folds_awake_into_restful() -> None:
+    short, long = {"start": 1, "end": 5}, {"start": 1, "end": 50}
+    relabel = RestActivity().relabel
+
+    for label in ("resting", "head_move", "preening", "fluffing", "tail_wag"):
+        assert relabel(label, short) == relabel(label, long) == "restful"
+    for label in ("flying", "walking___hopping", "flapping_wings"):
+        assert relabel(label, short) == "restless"
