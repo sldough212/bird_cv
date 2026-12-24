@@ -35,7 +35,7 @@ from bird_cv.segmentation.segment import (
 from bird_cv.segmentation.smooth import smooth_masks
 
 Keyframe = tuple[int, dict[str, np.ndarray]]
-"""``(first canonical frame, {cage_id: 2D bool mask})`` of one stable mask segment."""
+"""``(first canonical frame, {cage_id: 2D bool mask})``, in effect until the next keyframe."""
 
 
 def check_sam2_configs(
