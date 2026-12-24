@@ -1,10 +1,10 @@
 """End-to-end inference: raw video to one :data:`PREDICTION_SCHEMA` parquet.
 
-Per video, in three passes over the standardized video, ``chunk_frames``
-canonical frames at a time:
+Per video, in three passes over the standardized video, the last two
+``chunk_frames`` canonical frames at a time:
 
-1. ``sam2``: cage keyframe masks (any segmenter kind; the stage keeps its
-   name), saved for ``evaluate segments``.
+1. ``sam2``: cage keyframe masks from at most a few frames (any segmenter
+   kind; the stage keeps its name), saved for ``evaluate segments``.
 2. ``detect``: each cage's frames (cropped, masked, padded to one size per
    cage) through its own tracker, whose state carries across chunks.
 3. ``classify``: after confidence filtering and gap fill over the whole

@@ -96,7 +96,7 @@ class Sam2Segmenters:
 
     @classmethod
     def option_keys(cls) -> set[str]:
-        return {"iou_threshold"}
+        return {"sample_frames"}
 
     def check_cameras(self, camera_ids: Iterable[str]) -> None:
         check_sam2_configs(self.context.segmentation_configs, camera_ids)

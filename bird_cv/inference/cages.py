@@ -15,7 +15,7 @@ keys are bird ids in cage order; a cage is identified by its position
 import bisect
 import shutil
 import tempfile
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -24,16 +24,15 @@ import numpy as np
 from sam2.sam2_video_predictor import SAM2VideoPredictor
 
 from bird_cv.core.ids import cage_id_from_index
-from bird_cv.inference.chunks import iter_chunks
 from bird_cv.preprocessing.crop import crop_cage_frame
 from bird_cv.preprocessing.image_utils import crop_and_mask_image
-from bird_cv.preprocessing.standardize import iter_canonical_frames
+from bird_cv.preprocessing.standardize import iter_canonical_frames, video_header
 from bird_cv.segmentation.segment import (
-    keyframe_segments,
     sam2_config_path,
     sam2_reference_frame,
     set_sam_and_predict,
 )
+from bird_cv.segmentation.smooth import smooth_masks
 
 Keyframe = tuple[int, dict[str, np.ndarray]]
 """``(first canonical frame, {cage_id: 2D bool mask})`` of one stable mask segment."""
@@ -176,23 +175,22 @@ def cage_frame(
 
 
 class Sam2CageSegmenter:
-    """Segments chunks of one camera's standardized video with SAM2.
+    """Static cage masks of one camera's videos from its SAM2 prompts (ADR 0007).
 
-    Each chunk is segmented independently, re-prompted from the camera's
-    reference frame exactly as ``segment()`` does (reference frame as frame
-    0, polygon smoothing, then one keyframe per stable segment via
-    :func:`find_segment_boundaries`).
+    Cages never move within a video, so SAM2 runs on ``sample_frames`` evenly
+    spaced frames only, and each cage gets one majority-vote mask for the
+    whole video. Each frame is paired with the reference frame in its own
+    SAM2 run, so a frame where SAM2 loses the cages can't affect the others.
 
     Args:
-        predictor: A built SAM2 video predictor, reused across chunks; if
-            None, ``set_sam_and_predict`` builds one per chunk.
+        predictor: A built SAM2 video predictor, reused across runs; if
+            None, ``set_sam_and_predict`` builds one per sampled frame.
         sam_model_id: Hugging Face id of the SAM2 checkpoint (only used if
             ``predictor`` is None).
         config_path: The camera's SAM2 prompt config.
         reference_frame_path: The frame the prompts were drawn on.
         device: Device for SAM2.
-        iou_threshold: Per-cage IoU below which a new mask keyframe starts;
-            0.85 as in ``segment()``.
+        sample_frames: Frames to segment cages on.
     """
 
     def __init__(
@@ -202,51 +200,51 @@ class Sam2CageSegmenter:
         config_path: Path,
         reference_frame_path: Path,
         device: str = "cuda",
-        iou_threshold: float = 0.85,
+        sample_frames: int = 9,
     ) -> None:
         self.predictor = predictor
         self.sam_model_id = sam_model_id
         self.config_path = config_path
         self.reference_frame_path = reference_frame_path
         self.device = device
-        self.iou_threshold = iou_threshold
+        self.sample_frames = sample_frames
 
     def segment_video(self, video_path: Path, chunk_frames: int) -> list[Keyframe]:
-        """Every chunk's keyframes, in frame order."""
-        return [
-            keyframe
-            for start, frames in iter_chunks(video_path, chunk_frames)
-            for keyframe in self.segment_chunk(frames, start)
-        ]
+        """One keyframe at frame 0 holding every cage's static mask; [] if no frames.
 
-    def segment_chunk(self, frames: Sequence[np.ndarray], start: int) -> list[Keyframe]:
-        """Return the keyframes of ``frames`` (BGR), the chunk starting at ``start``."""
+        Raises:
+            ValueError: If a cage has no usable mask.
+        """
+        n = video_header(video_path)[1]
+        wanted = {round(f) for f in np.linspace(0, max(n - 1, 0), self.sample_frames)}
+        # Per cage, its non-empty masks (an empty one: SAM2 didn't find the cage)
+        votes: dict[str, list[np.ndarray]] = {}
         with tempfile.TemporaryDirectory() as temp_dir:
             temp_path = Path(temp_dir)
             shutil.copy(self.reference_frame_path, temp_path / "00000.jpg")
-            for i, frame in enumerate(frames, start=1):
-                cv2.imwrite(str(temp_path / f"{i:05d}.jpg"), frame)
-            video_segments = set_sam_and_predict(
-                sam_model_id=self.sam_model_id,
-                data_path=temp_path,
-                config_path=self.config_path,
-                device=self.device,
-                predictor=self.predictor,
-            )
+            for _, frame in iter_canonical_frames(video_path, wanted):
+                cv2.imwrite(str(temp_path / "00001.jpg"), frame)
+                segments = set_sam_and_predict(
+                    sam_model_id=self.sam_model_id,
+                    data_path=temp_path,
+                    config_path=self.config_path,
+                    device=self.device,
+                    predictor=self.predictor,
+                )
+                for obj_id, mask in smooth_masks({1: segments[1]})[1].items():
+                    cage_votes = votes.setdefault(cage_id_from_index(int(obj_id)), [])
+                    if mask.any():
+                        cage_votes.append(mask)
+        if not votes:
+            return []
 
-        video_segments, boundaries = keyframe_segments(
-            video_segments, self.iou_threshold
-        )
-        return [
-            (
-                start + b,
-                {
-                    cage_id_from_index(int(obj_id)): np.asarray(mask, dtype=bool)
-                    for obj_id, mask in video_segments[b].items()
-                },
-            )
-            for b in boundaries
-        ]
+        masks: dict[str, np.ndarray] = {}
+        for cage_id, cage_votes in votes.items():
+            if cage_votes:
+                masks[cage_id] = np.mean(cage_votes, axis=0) > 0.5
+            if not cage_votes or not masks[cage_id].any():
+                raise ValueError(f"{video_path}: SAM2 found no mask for cage {cage_id}")
+        return [(0, masks)]
 
 
 class WholeFrameSegmenter:

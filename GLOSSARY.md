@@ -19,7 +19,7 @@ One segmented region of a camera's view holding at most one bird, identified by 
 _Avoid_: bird id (as an identifier), enclosure
 
 **Static cage mask**:
-One mask per cage for a whole video, from a pixel-wise majority vote over the trained cage detector's masks on a few sampled frames; cages never move within a video (ADR 0007).
+One mask per cage for a whole video, from a pixel-wise majority vote over a few sampled frames. It covers the whole cage even while something blocks the view; cages never move within a video (ADR 0007).
 
 **Expected cages**:
 The number of cages a camera's videos must have (`[infer.segmenter] options.expected_cages`); unset means every cage the detector finds is kept.

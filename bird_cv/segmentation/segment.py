@@ -289,7 +289,7 @@ def set_sam_and_predict(
         device (str, optional): Device to run inference on (e.g., "cpu", "cuda").
             Defaults to "cpu".
         predictor: An already-built SAM2 video predictor to reuse (e.g.
-            across chunks of one video), instead of building one from
+            across sampled frames of a video), instead of building one from
             ``sam_model_id`` on ``device``.
 
     Returns:
