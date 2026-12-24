@@ -43,5 +43,7 @@ python3 bird_cv/pipelines/infer.py "$CONFIG" \
     --num-tasks "${SLURM_ARRAY_TASK_COUNT}" \
     "$@"
 
+status=$?
 end=$(date +'%D %T')
 echo "End:" $end
+exit $status
