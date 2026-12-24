@@ -7,8 +7,8 @@ naming its birds in cage order (``H14,I19,L24,I30``)::
     python -m bird_cv.segmentation.click_sam_configs click FRAMES ROOT
     python -m bird_cv.segmentation.click_sam_configs sheet FRAMES ROOT SHEET.png
 
-``frames`` saves the first frame of each camera's first, middle and last video
-as ``FRAMES/{camera}/{0,1,2}_{video}.jpg``. ``click`` writes the configs that
+``frames`` saves the first frame of each camera's middle, first and last video
+as ``FRAMES/{camera}/{0,1,2}_{video}.jpg``; prompts are clicked on the middle one. ``click`` writes the configs that
 :func:`bird_cv.inference.cages.check_sam2_configs` looks for under ``ROOT``,
 skipping cameras that have one. ``sheet`` draws every camera's saved masks, and
 the masks SAM2 tracks from them onto the other frames as inference would.
@@ -42,7 +42,7 @@ Prompt = dict[str, list]
 
 
 def extract_check_frames(videos_path: Path, frames_path: Path) -> None:
-    """Save the first frame of each camera's first, middle and last video (by name).
+    """Save the first frame of each camera's middle, first and last video (by name).
 
     Raises:
         ValueError: If a video isn't at ``{camera}/{video}.{ext}``.
@@ -58,7 +58,7 @@ def extract_check_frames(videos_path: Path, frames_path: Path) -> None:
         )
     for camera in sorted({v.parent for v in videos}):
         own = [v for v in videos if v.parent == camera]
-        picks = dict.fromkeys([own[0], own[len(own) // 2], own[-1]])
+        picks = dict.fromkeys([own[len(own) // 2], own[0], own[-1]])
         for i, video in enumerate(picks):
             output = frames_path / camera.name / f"{i}_{video.stem}.jpg"
             output.parent.mkdir(parents=True, exist_ok=True)

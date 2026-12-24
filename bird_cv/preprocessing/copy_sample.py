@@ -11,7 +11,10 @@ from pathlib import Path
 
 
 def copy_sample(source: Path, output: Path, per_camera: int) -> None:
-    """Copy one video from each of ``per_camera`` hours spread evenly over the season.
+    """Copy one midnight-to-6-am video from each of ``per_camera`` hours per camera.
+
+    The hours are spread evenly over the season, leaving out its very first and
+    last ones, when cameras are being set up or taken down.
 
     Date folders keep their ``am``/``pm`` suffix in the name, so no two videos
     of a camera share one. The originals are only read.
@@ -21,18 +24,17 @@ def copy_sample(source: Path, output: Path, per_camera: int) -> None:
         birds = camera.name[len("birds ") :].split(",")
         copies = output / ",".join("B" + bird.strip() for bird in birds)
         copies.mkdir()
-        hours = sorted(camera.glob("*/*/"))
-        last = len(hours) - 1
-        picks = {round(i * last / (per_camera - 1)) for i in range(per_camera)}
-        for hour in (hours[i] for i in sorted(picks)):
-            videos = sorted(v for v in hour.glob("*.mp4") if v.name[0] != ".")
+        hours = sorted(h for h in camera.glob("*/*/") if int(h.name) < 6)
+        step = len(hours) / per_camera
+        for hour in (hours[int((i + 0.5) * step)] for i in range(per_camera)):
+            videos = sorted(v for v in hour.glob("[!.]*.mp4") if v.stat().st_size)
             if not videos:
                 print(f"WARNING: no videos in {hour}")
                 continue
             video = videos[len(videos) // 2]
             name = f"{hour.parent.name}_{hour.name}_{video.name}"
             shutil.copy2(video, copies / name)
-        print(f"{copies.name}: {len(list(copies.iterdir()))} of {len(hours)} hours")
+        print(f"{copies.name}: {len(list(copies.iterdir()))} videos")
 
 
 if __name__ == "__main__":
