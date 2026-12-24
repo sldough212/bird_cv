@@ -1,6 +1,6 @@
 #!/bin/bash
 #SBATCH --account=passerinagenome
-#SBATCH --time=2:00:00
+#SBATCH --time=3-00:00:00
 #SBATCH --mem=32G
 #SBATCH --cpus-per-task=4
 
@@ -21,7 +21,9 @@ NODE_IP=$(hostname -I | awk '{print $1}')
 # Exports both Label Studio projects, then snapshot -> ground truth -> split
 # -> summary -> sampling. Pass --detect-export/--classify-export to reuse files.
 python3 bird_cv/pipelines/prepare.py "${CONFIG:-bird_cv/pipelines/configs/config.toml}" --hostname $NODE_IP "$@"
+status=$?
 end=$(date +'%D %T')
 echo "End:" $end
+exit $status
 
 # sbatch slurm_scripts/run_prepare.sh
