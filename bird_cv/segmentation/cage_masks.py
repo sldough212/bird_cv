@@ -2,10 +2,10 @@
 
 Ground truth is the keyframe masks a ``sam2`` inference run saved per video
 (:meth:`bird_cv.core.layout.InferRun.segments`, next to the standardized
-video they were made on). Cages never move within a video, so a trained
-segmenter gives each cage one *static mask* per video, from a pixel-wise
-majority vote over a few sampled frames, and numbers cages in row-major
-order (ADR 0007).
+video they were made on). Cages never move within a video, so each cage
+gets one *static mask* per video, from a pixel-wise majority vote over a few
+sampled frames (ADR 0007). A trained segmenter's cages, voted here, are
+numbered in row-major order.
 """
 
 from pathlib import Path

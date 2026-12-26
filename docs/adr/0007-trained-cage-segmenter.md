@@ -6,6 +6,8 @@ Cages never move within a video, so the model runs on only a few evenly spaced f
 
 Inference saves every video's keyframe masks (`segments/`), whatever the segmenter. `evaluate segments` compares a test run's masks with the `sam2` run's masks of the test cameras (matched IoU, worst cage, count accuracy), and two `submit.sh` runs that differ only in segmenter kind compare end to end.
 
+The `sam2` segmenter now votes over sampled frames too (`sample_frames`), each segmented in its own SAM2 run with the camera's reference frame; cage ids still follow the prompt config. An empty mask means SAM2 didn't find the cage, so it doesn't vote, and a cage without a usable mask fails its video instead of passing as `no_bird`. It used to propagate through every frame, which gained nothing because cages don't move, took 4-7x realtime, and lost the cages for a whole 900-frame chunk when a video started with static.
+
 ## Considered Options
 
 - **A cage box detector prompting SAM2**: this was the first plan. A segmentation model gives the masks directly, and with static cages SAM2's propagation adds nothing.

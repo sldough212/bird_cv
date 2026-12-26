@@ -194,7 +194,7 @@ class_weighted_loss = { type = "choice", values = [true, false] }
 
 [infer.segmenter]
 # "sam2" (prompts from path_to_segmentation_configs, model sam_model_id;
-# options: iou_threshold), "yolo_cages" (the [models.cage_detector] model, no
+# options: sample_frames = 9), "yolo_cages" (the [models.cage_detector] model, no
 # prompts; options: conf = 0.5, sample_frames = 5, expected_cages = an int or
 # { "camera_id" = n }, default automatic) or "whole_frame" (each frame is one
 # cage).

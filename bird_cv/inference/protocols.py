@@ -56,8 +56,9 @@ class CageSegmenter(Protocol):
     """Splits a standardized video into cages."""
 
     def segment_video(self, video_path: Path, chunk_frames: int) -> list[Keyframe]:
-        """Keyframe masks of a standardized video, read ``chunk_frames`` at a time.
+        """Keyframe masks of a standardized video; empty if it has no frames.
 
-        Empty if the video has no frames.
+        ``chunk_frames`` caps the frames held in memory by a segmenter that
+        reads the whole video.
         """
         ...
