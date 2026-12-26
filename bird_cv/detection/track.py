@@ -101,6 +101,7 @@ def track_frames(
     conf: float = 0.05,
     iou: float = 0.70,
     max_det: int = 1,
+    half: bool = False,
     *,
     frame_offset: int = 0,
 ) -> list[Detection]:
@@ -119,6 +120,7 @@ def track_frames(
         conf: Confidence threshold passed to ``model.track``.
         iou: NMS IoU threshold passed to ``model.track``.
         max_det: Maximum detections per frame passed to ``model.track``.
+        half: Run in fp16 (GPU only).
         frame_offset: Frame number of ``frames[0]``; added to every
             returned ``Detection.frame``.
 
@@ -133,6 +135,7 @@ def track_frames(
             conf=conf,
             iou=iou,
             max_det=max_det,
+            half=half,
             tracker=str(tracker_path),
             verbose=False,
         )[0]
@@ -153,6 +156,7 @@ class YoloFrameTracker:
         conf: Confidence threshold passed to ``model.track``.
         iou: NMS IoU threshold passed to ``model.track``.
         max_det: Maximum detections per frame passed to ``model.track``.
+        half: Run in fp16 (GPU only).
     """
 
     def __init__(
@@ -162,12 +166,14 @@ class YoloFrameTracker:
         conf: float = 0.05,
         iou: float = 0.70,
         max_det: int = 1,
+        half: bool = False,
     ) -> None:
         self.model = model
         self.tracker_path = tracker_path
         self.conf = conf
         self.iou = iou
         self.max_det = max_det
+        self.half = half
         self._trackers: list | None = None
 
     def track(self, frames: Iterable[np.ndarray], frame_offset: int) -> list[Detection]:
@@ -186,6 +192,7 @@ class YoloFrameTracker:
             conf=self.conf,
             iou=self.iou,
             max_det=self.max_det,
+            half=self.half,
             frame_offset=frame_offset,
         )
         if self.model.predictor is not None:
@@ -204,6 +211,7 @@ class YoloDetector:
         conf: Confidence threshold passed to ``model.track``.
         iou: NMS IoU threshold passed to ``model.track``.
         max_det: Maximum detections per frame passed to ``model.track``.
+        precision: ``"fp32"`` or ``"fp16"`` (Ultralytics has no bf16 mode).
     """
 
     model_path: Path | str
@@ -211,7 +219,12 @@ class YoloDetector:
     conf: float = 0.05
     iou: float = 0.70
     max_det: int = 1
+    precision: str = "fp32"
     _model: YOLO | None = field(default=None, init=False, repr=False)
+
+    def __post_init__(self) -> None:
+        if self.precision not in ("fp32", "fp16"):
+            raise ValueError(f"yolo precision {self.precision!r} must be fp32 or fp16")
 
     def frame_tracker(self) -> YoloFrameTracker:
         """Return a fresh tracker for one stream of in-memory frame chunks.
@@ -226,4 +239,5 @@ class YoloDetector:
             conf=self.conf,
             iou=self.iou,
             max_det=self.max_det,
+            half=self.precision == "fp16",
         )
