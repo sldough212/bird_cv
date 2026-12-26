@@ -23,7 +23,7 @@ frame; frames with no usable box (or, for cage input, no cage) are
 import json
 import traceback
 from collections.abc import Iterable, Sequence
-from dataclasses import asdict, fields
+from dataclasses import asdict, fields, replace
 from pathlib import Path
 from typing import Any
 
@@ -232,14 +232,16 @@ def _track(
 ) -> tuple[dict[str, list[Detection | None]], int]:
     """Pass 2: track each cage with its own tracker, then filter and gap fill.
 
-    Writes the raw detections; returns each cage's box per canonical frame
-    and the video's frame count.
+    Runs the detector on every ``cfg.detect_every``-th canonical frame; gap
+    fill covers the frames between. Writes the raw detections; returns each
+    cage's box per canonical frame and the video's frame count.
     """
     cage_ids = masks.cage_ids
     trackers = {c: detector.frame_tracker() for c in shapes}
     detections: dict[str, list[Detection]] = {c: [] for c in cage_ids}
     empty: dict[str, set[int]] = {c: set() for c in cage_ids}
     n_frames = 0
+    every = cfg.detect_every
     with timer.stage(camera_id, video_id, "detect", frames=approx_frames):
         for start, frames in iter_chunks(std_path, cfg.chunk_frames):
             n_frames = start + len(frames)
@@ -247,17 +249,22 @@ def _track(
                 idx: list[int] = []
                 crops: list[np.ndarray] = []
                 for i, frame in enumerate(frames):
-                    cropped = cage_frame(
-                        frame, masks.at(start + i, cage_id), shapes[cage_id]
-                    )
+                    crop = masks.at(start + i, cage_id)
+                    if (start + i) % every and crop is not None:
+                        continue
+                    cropped = cage_frame(frame, crop, shapes[cage_id])
                     if cropped is None:
                         empty[cage_id].add(start + i)
                         continue
-                    idx.append(start + i)
+                    idx.append((start + i) // every)
                     crops.append(cropped)
-                # Track each contiguous stretch of non-empty cage frames
+                # Track each contiguous stretch of non-empty cage frames,
+                # numbered in detected frames
                 for lo, hi in contiguous_runs(idx):
-                    detections[cage_id].extend(tracker.track(crops[lo:hi], idx[lo]))
+                    detections[cage_id].extend(
+                        replace(d, frame=d.frame * every)
+                        for d in tracker.track(crops[lo:hi], idx[lo])
+                    )
     _write_detections(
         detections, camera_id, video_id, out.detections(camera_id, video_id)
     )
@@ -266,7 +273,7 @@ def _track(
             detections[c],
             n_frames,
             det_conf=cfg.det_conf,
-            max_gap=cfg.gap_fill_frames,
+            max_gap=max(cfg.gap_fill_frames, every - 1),
             empty_frames=empty[c] if c in shapes else range(n_frames),
         )
         for c in cage_ids
@@ -384,7 +391,8 @@ def run_infer(
         The videos that failed.
 
     Raises:
-        ValueError: If ``chunk_overlap`` is not in ``[0, chunk_frames)``.
+        ValueError: If ``chunk_overlap`` is not in ``[0, chunk_frames)`` or
+            ``detect_every`` is under 1.
         FileNotFoundError: If the segmenter can't handle a camera (e.g. no
             SAM2 prompt config).
     """
@@ -393,6 +401,8 @@ def run_infer(
             f"chunk_overlap ({cfg.chunk_overlap}) must be in "
             f"[0, chunk_frames={cfg.chunk_frames})"
         )
+    if cfg.detect_every < 1:
+        raise ValueError(f"detect_every ({cfg.detect_every}) must be at least 1")
     segmenters = models.segmenters()
     segmenters.check_cameras({parse_raw_video_path(v)[0] for v in videos})
 

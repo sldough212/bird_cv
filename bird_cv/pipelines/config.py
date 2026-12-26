@@ -131,6 +131,8 @@ class InferConfig:
     gap_fill_frames: int = 8
     # Detection confidence threshold for e2e output (not Label Studio pre-labels).
     det_conf: float = 0.25
+    # Detect and track every Nth frame; gap fill (at least N - 1) covers the rest.
+    detect_every: int = 1
     segmenter: SegmenterSpec = field(default_factory=SegmenterSpec)
 
 
