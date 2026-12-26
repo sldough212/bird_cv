@@ -36,6 +36,7 @@ from typing import Any
 
 import polars as pl
 
+from bird_cv.core.gpu import require_slurm_gpu
 from bird_cv.core.layout import EvalRun, Layout
 from bird_cv.core.manifest import new_manifest, read_manifest_file, write_manifest
 from bird_cv.evaluation.segments import evaluate_segments
@@ -269,6 +270,7 @@ def main() -> None:
         "--dataset", default=None, help="Dataset id (default: --run-id)"
     )
     args = parser.parse_args()
+    require_slurm_gpu()
 
     out = run_evaluate(
         load_config(args.config_path, require_api_key=False),

@@ -23,6 +23,7 @@ from pathlib import Path
 
 import polars as pl
 
+from bird_cv.core.gpu import require_slurm_gpu
 from bird_cv.core.ids import parse_raw_video_path
 from bird_cv.core.layout import EvalRun, Layout, default_run_id
 from bird_cv.inference.pipeline import run_infer
@@ -113,6 +114,7 @@ def main() -> None:
         parser.error("--split needs --run-id and no --camera")
     if (args.split == "val") != (args.sweep_index is not None):
         parser.error("--sweep-index goes with --split val")
+    require_slurm_gpu()
 
     cfg = load_config(args.config_path, require_api_key=False)
     if args.split:
