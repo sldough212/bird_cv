@@ -25,6 +25,8 @@ split_ratio = { train = 0.6, val = 0.2, test = 0.2 }
 
 [infer]
 detect_every = 5
+# For runs without --split; the same gap fill as the sweep setting below.
+gap_fill_frames = 16
 
 [evaluate]
 # The gap fill val chose for groups_rfdetr_videomae_v2 (16, 64 and 128 tied).

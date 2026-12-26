@@ -3,6 +3,7 @@
 # videos, one after another on one GPU so their timings compare. Outputs go to
 # infer/quick_<experiment>. Timings and a rough look only, not a macro-F1 result.
 #   sbatch slurm_scripts/run_speedup_quick.sh
+# mbl40s-003 is excluded because CUDA failed to start there (December 2026).
 #SBATCH --account=passerinagenome
 #SBATCH --job-name=speedup_quick
 #SBATCH --time=2:00:00
@@ -20,7 +21,7 @@ source .venv/bin/activate
 
 export PYTHONUNBUFFERED=1 PYTHONPATH=$PWD
 
-# A node with broken CUDA would silently run everything on CPU
+# Log the GPU, and stop here if CUDA is broken rather than once per experiment
 python3 -c 'import torch; print(torch.cuda.get_device_name())' || exit 1
 
 status=0

@@ -196,7 +196,8 @@ class_weighted_loss = { type = "choice", values = [true, false] }
 
 # [infer]
 # Detect and track every Nth canonical frame; gap fill, raised to at least
-# N - 1 frames, covers the rest. The tracker's track_buffer counts detected
+# N - 1 frames, covers the rest; set it to at least 2N - 1 to also bridge one
+# missed detection. The tracker's track_buffer counts detected
 # frames, so point infer_options.tracker_path at a config with it divided by N.
 # detect_every = 1
 

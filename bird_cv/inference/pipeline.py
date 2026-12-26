@@ -6,7 +6,8 @@ Per video, in three passes over the standardized video, the last two
 1. ``sam2``: cage keyframe masks from at most a few frames (any segmenter
    kind; the stage keeps its name), saved for ``evaluate segments``.
 2. ``detect``: each cage's frames (cropped, masked, padded to one size per
-   cage) through its own tracker, whose state carries across chunks.
+   cage) through its own tracker, whose state carries across chunks; only
+   every ``detect_every``-th frame if the detection stride is above 1.
 3. ``classify``: after confidence filtering and gap fill over the whole
    video, bird crops of boxed frames through the classifier, run by run,
    with chunk windows overlapping by ``chunk_overlap`` frames and stitched.

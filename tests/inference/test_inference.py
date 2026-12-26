@@ -226,7 +226,7 @@ class RecordingDetector:
 def test_detect_every_third_frame_and_gap_fill_the_rest(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Chunks of 4 don't line up with the stride of 3
+    # Chunks of 4 don't line up with the detection stride of 3
     video = [np.full((8, 8, 3), f, dtype=np.uint8) for f in range(11)]
     monkeypatch.setattr(
         pipeline,
