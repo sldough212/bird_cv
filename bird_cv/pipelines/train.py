@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any
 
 
+from bird_cv.core.gpu import require_slurm_gpu
 from bird_cv.core.layout import Layout, TrainRun, default_run_id
 from bird_cv.core.manifest import new_manifest, write_manifest
 from bird_cv.pipelines.config import BirdCVConfig, load_config
@@ -179,6 +180,7 @@ def main() -> None:
     if args.role not in cfg.models.roles():
         parser.error(f"role must be one of {sorted(cfg.models.roles())} or paths")
 
+    require_slurm_gpu()
     hyperparameters = (
         json.loads(args.hyperparameters.read_text()) if args.hyperparameters else None
     )
