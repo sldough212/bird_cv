@@ -55,7 +55,8 @@ if [ "$SMOKE" = "1" ]; then
     TRAIN+=(--smoke)
     INFER+=(--limit 2)
 fi
-GPU=(--gres=gpu:1 --partition=mb-l40s,mb-a30,mb-h100,mb-a6000)
+# Excluded nodes give jobs a GPU that CUDA can't start (also in run_*.sh)
+GPU=(--gres=gpu:1 --partition=mb-l40s,mb-a30,mb-h100,mb-a6000 --exclude=mba30-005,mbl40s-003)
 export RUN_LOGS=$LOGS
 mkdir -p "$LOGS"
 log() { echo --job-name="$1" --output="$LOGS/$1-%j.out"; }

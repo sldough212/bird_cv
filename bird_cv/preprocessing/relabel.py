@@ -101,11 +101,37 @@ class ActivityGroups(Relabeler):
         return self.groups[label]
 
 
-RelabelName = Literal["identity", "activity_groups"]
+@dataclass(frozen=True)
+class RestActivity(Relabeler):
+    """Group behaviors into ``restful`` and ``restless``.
+
+    :class:`ActivityGroups` with ``awake`` folded into ``restful``.
+    """
+
+    behaviors: ClassVar[Behaviors] = Behaviors(
+        names=("restful", "restless"), resting="restful"
+    )
+    groups: ClassVar[dict[str, str]] = {
+        "resting": "restful",
+        "head_move": "restful",
+        "preening": "restful",
+        "fluffing": "restful",
+        "tail_wag": "restful",
+        "flying": "restless",
+        "walking___hopping": "restless",
+        "flapping_wings": "restless",
+    }
+
+    def relabel(self, label: str, frame_range: dict[str, int]) -> str:
+        return self.groups[label]
+
+
+RelabelName = Literal["identity", "activity_groups", "rest_activity"]
 """Valid ``[prepare] relabel`` values; checked when the config loads."""
 
 RELABELERS: dict[RelabelName, type[Relabeler]] = {
     "identity": Identity,
     "activity_groups": ActivityGroups,
+    "rest_activity": RestActivity,
 }
 """Relabeler class by ``[prepare] relabel`` name."""

@@ -11,6 +11,7 @@
 #SBATCH --cpus-per-task=8
 #SBATCH --partition=mb-l40s,mb-a30,mb-h100,mb-a6000
 #SBATCH --gres=gpu:1
+#SBATCH --exclude=mba30-005,mbl40s-003
 
 echo "SLURM_JOB_ID:" $SLURM_JOB_ID
 start=$(date +'%D %T')

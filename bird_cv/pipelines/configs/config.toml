@@ -68,8 +68,9 @@ freeze_encoder = true
 [prepare]
 # Relabeler applied to the Classify export before ground truth
 # (bird_cv/preprocessing/relabel.py): "identity" keeps the Classify labels,
-# "activity_groups" groups them into awake / restful / restless. Its classes
-# are the class vocabulary; a new scheme gets its own split (ADR 0008).
+# "activity_groups" groups them into awake / restful / restless,
+# "rest_activity" into restful / restless. Its classes are the class
+# vocabulary; a new scheme gets its own split (ADR 0008).
 # relabel_options are the relabeler's fields.
 relabel = "activity_groups"
 relabel_options = { head_move_restful_max_frames = 15 }
