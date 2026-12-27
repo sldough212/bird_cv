@@ -28,6 +28,7 @@ split_ratio = { train = 0.6, val = 0.2, test = 0.2 }
 
 [models.classifier]
 kind = "videomae"
+infer_options = { precision = "fp16", stride = 16 }
 
 [models.classifier.videomae]
 # Whole cage frames, no detector role (ADR 0009). options replaces the

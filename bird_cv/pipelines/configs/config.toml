@@ -101,7 +101,7 @@ split_ratio = { train = 0.6, val = 0.2, test = 0.2 }
 # here are shared; each kind's other keys go in [models.detector.<kind>] (ADR 0010).
 kind = "yolo"
 # Both kinds track with this Ultralytics tracker config.
-infer_options = { tracker_path = "/home/pdoughe1/bird_cv/bird_cv/detection/tracker.yaml" }
+infer_options = { tracker_path = "/home/pdoughe1/bird_cv/bird_cv/detection/tracker.yaml", precision = "fp16" }
 
 [models.detector.yolo]
 # Duplicated in [detect] path_to_yolo / path_to_tracker_config for the legacy
@@ -142,7 +142,7 @@ kind = "videomae"
 # VideoClassifier fields shared by both kinds (num_frames follows options):
 # stride, batch_size, precision ("fp32", "fp16" or "bf16"). With stride =
 # num_frames windows don't overlap, so prediction confidence is nearly always 1.
-# infer_options = {}
+infer_options = { precision = "fp16", stride = 16 }
 
 [models.classifier.videomae]
 # Duplicated in [classify] path_to_mae for the legacy pipelines; this copy is

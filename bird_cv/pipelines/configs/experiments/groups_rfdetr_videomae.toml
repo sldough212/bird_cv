@@ -35,7 +35,7 @@ sweep_gap_fill_frames = [16, 64, 128]
 
 [models.detector]
 kind = "rfdetr"
-infer_options = { tracker_path = "/home/pdoughe1/bird_cv/bird_cv/detection/tracker.yaml" }
+infer_options = { tracker_path = "/home/pdoughe1/bird_cv/bird_cv/detection/tracker.yaml", precision = "fp16" }
 
 [models.detector.rfdetr]
 # Trains on the yolo dataset; no tuning (ADR 0010).
@@ -48,4 +48,5 @@ infer_options = { threshold = 0.05 }
 
 [models.classifier]
 kind = "videomae"
+infer_options = { precision = "fp16", stride = 16 }
 

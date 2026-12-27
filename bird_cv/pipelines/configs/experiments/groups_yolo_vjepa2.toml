@@ -28,11 +28,12 @@ split_ratio = { train = 0.6, val = 0.2, test = 0.2 }
 
 [models.detector]
 kind = "yolo"
-infer_options = { tracker_path = "/home/pdoughe1/bird_cv/bird_cv/detection/tracker.yaml" }
+infer_options = { tracker_path = "/home/pdoughe1/bird_cv/bird_cv/detection/tracker.yaml", precision = "fp16" }
 
 
 [models.classifier]
 kind = "vjepa2"
+infer_options = { precision = "fp16", stride = 16 }
 
 [models.classifier.vjepa2]
 pretrained = "facebook/vjepa2-vitl-fpc64-256"

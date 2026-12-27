@@ -130,7 +130,7 @@ def test_kind_swaps_the_detector_subtable(tmp_path: Path) -> None:
         False,
     )
     assert detector.checkpoint is None  # the yolo subtable's stays there
-    assert set(detector.infer_options) == {"tracker_path", "threshold"}
+    assert set(detector.infer_options) == {"tracker_path", "precision", "threshold"}
     assert detector.dataset_name == "yolo"
 
     # The yolo kind's role-level keys never reach rfdetr
