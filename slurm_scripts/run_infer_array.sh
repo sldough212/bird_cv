@@ -6,6 +6,7 @@
 #SBATCH --time=3-00:00:00
 #SBATCH --partition=mb-l40s,mb-a30,mb-h100,mb-a6000
 #SBATCH --gres=gpu:1
+#SBATCH --exclude=mba30-005,mbl40s-003
 #SBATCH --mem=64G
 #SBATCH --array=0-3
 

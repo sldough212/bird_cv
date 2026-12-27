@@ -5,6 +5,7 @@
 #SBATCH --time=12:00:00                      # Must define an account and wall-time.
 #SBATCH --partition=mb-l40s,mb-a30,mb-h100,mb-a6000  # and if you require a GPU.
 #SBATCH --gres=gpu:1
+#SBATCH --exclude=mba30-005,mbl40s-003
 #SBATCH --mem=64G
 
 echo "SLURM_JOB_ID:" $SLURM_JOB_ID        # Can access Slurm related Environment variables.
