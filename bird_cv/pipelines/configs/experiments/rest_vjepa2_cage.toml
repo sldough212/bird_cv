@@ -28,6 +28,7 @@ split_ratio = { train = 0.6, val = 0.2, test = 0.2 }
 
 [models.classifier]
 kind = "vjepa2"
+infer_options = { precision = "fp16", stride = 16 }
 
 [models.classifier.vjepa2]
 pretrained = "facebook/vjepa2-vitl-fpc64-256"
