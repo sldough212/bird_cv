@@ -10,6 +10,7 @@ import torch
 from torch.utils.data import DataLoader, Dataset
 from bird_cv.classification.backbones import get_backbone, pixel_values
 from bird_cv.classification.types import FramePrediction
+from bird_cv.core.precision import autocast
 
 
 class VideoWindowDataset(Dataset):
@@ -97,6 +98,7 @@ def _predict_frame_votes(
     batch_size: int = 4,
     *,
     cover_tail: bool = True,
+    precision: str = "fp32",
 ) -> list[list[int]]:
     """Run windowed inference and collect per-frame class-id votes.
 
@@ -113,6 +115,7 @@ def _predict_frame_votes(
         stride: Step size between consecutive windows in frames. Defaults to 8.
         batch_size: Dataloader batch size for windowed inference. Defaults to 4.
         cover_tail: See :class:`VideoWindowDataset`.
+        precision: See :func:`~bird_cv.core.precision.autocast`.
 
     Returns:
         List with one entry per video frame, each a list of the class ids
@@ -126,7 +129,7 @@ def _predict_frame_votes(
 
     # Collect per-window predictions alongside their start frames
     window_preds: list[tuple[int, int]] = []
-    with torch.no_grad():
+    with torch.no_grad(), autocast(precision):
         for batch in loader:
             outputs = model(batch["pixel_values"].to(dev))
             pred_ids = outputs.logits.argmax(dim=-1).cpu().tolist()
@@ -154,6 +157,7 @@ def predict_frame_list(
     batch_size: int = 4,
     *,
     cover_tail: bool = True,
+    precision: str = "fp32",
 ) -> list[FramePrediction]:
     """Windowed inference over in-memory RGB frames, one row per frame.
 
@@ -169,6 +173,7 @@ def predict_frame_list(
         cover_tail: Add a final window ending on the last frame (see
             :class:`VideoWindowDataset`). Defaults to True, so every frame
             of an input at least ``num_frames`` long is labeled.
+        precision: See :func:`~bird_cv.core.precision.autocast`.
 
     Returns:
         One :class:`FramePrediction` per input frame, ``frame`` being its
@@ -183,6 +188,7 @@ def predict_frame_list(
         stride,
         batch_size,
         cover_tail=cover_tail,
+        precision=precision,
     )
     return _votes_to_predictions(frame_votes, id_to_label)
 
@@ -222,6 +228,7 @@ class VideoClassifier:
         input_size: Side in px of its bird crops or squared cage frames.
         backbone: Classifier kind, see
             :func:`~bird_cv.classification.backbones.get_backbone`.
+        precision: See :func:`~bird_cv.core.precision.autocast`.
     """
 
     model_path: str
@@ -231,8 +238,10 @@ class VideoClassifier:
     input_type: Literal["bbox_crop", "cage"] = "bbox_crop"
     input_size: int = 224
     backbone: str = "videomae"
+    precision: str = "fp32"
 
     def __post_init__(self) -> None:
+        autocast(self.precision)  # reject a bad value before loading
         self.model, self.processor, self.device, self.id_to_label = load_video_model(
             self.model_path, self.num_frames, self.input_size, self.backbone
         )
@@ -248,4 +257,5 @@ class VideoClassifier:
             num_frames=self.num_frames,
             stride=self.stride,
             batch_size=self.batch_size,
+            precision=self.precision,
         )

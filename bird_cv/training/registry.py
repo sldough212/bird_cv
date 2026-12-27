@@ -317,7 +317,7 @@ class YoloTrainer:
 
     def infer_option_keys(self) -> set[str]:
         """:class:`YoloDetector` fields; ``tracker_path`` is required."""
-        return {"tracker_path", "conf", "iou", "max_det"}
+        return {"tracker_path", "conf", "iou", "max_det", "precision"}
 
     def check_spec(self, spec, where) -> None:
         return None
@@ -535,7 +535,7 @@ class VideoMAETrainer:
 
     def infer_option_keys(self) -> set[str]:
         """:class:`VideoClassifier` fields other than the checkpoint."""
-        return {"num_frames", "stride", "batch_size"}
+        return {"num_frames", "stride", "batch_size", "precision"}
 
     def check_spec(self, spec, where) -> None:
         """VideoMAE's position embeddings are fixed to its 224 px checkpoint."""
@@ -726,7 +726,7 @@ class RfdetrTrainer(YoloTrainer):
 
     def infer_option_keys(self) -> set[str]:
         """:class:`RfdetrDetector` fields; ``tracker_path`` is required."""
-        return {"tracker_path", "threshold", "batch_size"}
+        return {"tracker_path", "threshold", "batch_size", "precision"}
 
     def load_for_inference(self, checkpoint: Path, spec: "ModelSpec") -> Any:
         """An :class:`RfdetrDetector`; ``infer_options`` are its fields."""

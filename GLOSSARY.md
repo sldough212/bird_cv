@@ -69,6 +69,16 @@ A boxed frame with no behavior label. Excluded from scoring and counted.
 One contiguous labeled range of a single behavior on one cage.
 _Avoid_: segment (ambiguous with SAM2 segments), behavior instance
 
+## Inference
+
+**Detection stride**:
+The spacing, in canonical frames, between the frames the detector runs on. 1 means every frame.
+_Avoid_: stride (unqualified), frame skip
+
+**Window stride**:
+The spacing, in frames, between the starts of consecutive classifier windows. Windows overlap when it is shorter than a window.
+_Avoid_: stride (unqualified)
+
 ## Data and runs
 
 **Snapshot**:

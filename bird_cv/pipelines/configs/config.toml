@@ -101,13 +101,14 @@ split_ratio = { train = 0.6, val = 0.2, test = 0.2 }
 # here are shared; each kind's other keys go in [models.detector.<kind>] (ADR 0010).
 kind = "yolo"
 # Both kinds track with this Ultralytics tracker config.
-infer_options = { tracker_path = "/home/pdoughe1/bird_cv/bird_cv/detection/tracker.yaml" }
+infer_options = { tracker_path = "/home/pdoughe1/bird_cv/bird_cv/detection/tracker.yaml", precision = "fp16" }
 
 [models.detector.yolo]
 # Duplicated in [detect] path_to_yolo / path_to_tracker_config for the legacy
 # pipelines; these copies are for the new ones. Smoke-test weights (ADR 0004).
 checkpoint = "/gscratch/pdoughe1/full_pipeline/20260817/detect/output/20260901_011549/bird_yolo/weights/best.pt"
-# YoloDetector fields: tracker_path (required), conf, iou, max_det
+# YoloDetector fields: tracker_path (required), conf, iou, max_det,
+# precision ("fp32" or "fp16")
 # infer_options = {}
 # pretrained = "yolo11n.pt"
 # epochs = 60
@@ -129,7 +130,7 @@ tune = false
 # rfdetr model.train arguments, e.g. resolution, lr, early_stopping
 options = { batch_size = 8, grad_accum_steps = 2 }
 # RfdetrDetector fields: tracker_path (required), threshold (keep under the
-# tracker's track_low_thresh), batch_size
+# tracker's track_low_thresh), batch_size, precision ("fp32", "fp16" or "bf16")
 infer_options = { threshold = 0.05 }
 # checkpoint = "/abs/path/checkpoint_best_total.pth"
 
@@ -139,8 +140,9 @@ infer_options = { threshold = 0.05 }
 # same clips at 224 px.
 kind = "videomae"
 # VideoClassifier fields shared by both kinds (num_frames follows options):
-# stride, batch_size
-# infer_options = {}
+# stride, batch_size, precision ("fp32", "fp16" or "bf16"). With stride =
+# num_frames windows don't overlap, so prediction confidence is nearly always 1.
+infer_options = { precision = "fp16", stride = 16 }
 
 [models.classifier.videomae]
 # Duplicated in [classify] path_to_mae for the legacy pipelines; this copy is
@@ -191,6 +193,13 @@ class_weighted_loss = { type = "choice", values = [true, false] }
 # pretrained = "yolo11s-seg.pt"
 # epochs = 60
 # tune = false
+
+# [infer]
+# Detect and track every Nth canonical frame; gap fill, raised to at least
+# N - 1 frames, covers the rest; set it to at least 2N - 1 to also bridge one
+# missed detection. The tracker's track_buffer counts detected
+# frames, so point infer_options.tracker_path at a config with it divided by N.
+# detect_every = 1
 
 [infer.segmenter]
 # "sam2" (prompts from path_to_segmentation_configs, model sam_model_id;

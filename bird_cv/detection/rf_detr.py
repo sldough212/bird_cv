@@ -20,6 +20,7 @@ from ultralytics.trackers.track import TRACKER_MAP
 from ultralytics.utils import YAML, IterableSimpleNamespace
 
 from bird_cv.core.layout import TrainRun
+from bird_cv.core.precision import autocast
 from bird_cv.detection.evaluate_yolo import Box, PredictBoxes, split_presence_metrics
 from bird_cv.detection.train_yolo import write_dataset_yaml
 from bird_cv.detection.types import Detection
@@ -145,15 +146,22 @@ class RfdetrFrameTracker:
         threshold: RF-DETR confidence threshold; keep it under the
             tracker's ``track_low_thresh`` so its second pass gets boxes.
         batch_size: Frames per predict call.
+        precision: See :func:`~bird_cv.core.precision.autocast`.
     """
 
     def __init__(
-        self, model: Any, tracker: Any, threshold: float, batch_size: int
+        self,
+        model: Any,
+        tracker: Any,
+        threshold: float,
+        batch_size: int,
+        precision: str = "fp32",
     ) -> None:
         self.model = model
         self.tracker = tracker
         self.threshold = threshold
         self.batch_size = batch_size
+        self.precision = precision
 
     def track(self, frames: Iterable[np.ndarray], frame_offset: int) -> list[Detection]:
         """Track BGR frames; ``frame_offset`` is ``frames[0]``'s frame."""
@@ -162,11 +170,12 @@ class RfdetrFrameTracker:
         out: list[Detection] = []
         for start in range(0, len(frames), self.batch_size):
             batch = frames[start : start + self.batch_size]
-            preds = self.model.predict(
-                [np.ascontiguousarray(f[..., ::-1]) for f in batch],
-                threshold=self.threshold,
-                include_source_image=False,
-            )
+            with autocast(self.precision):
+                preds = self.model.predict(
+                    [np.ascontiguousarray(f[..., ::-1]) for f in batch],
+                    threshold=self.threshold,
+                    include_source_image=False,
+                )
             for i, (frame, det) in enumerate(zip(batch, preds, strict=True)):
                 h, w = frame.shape[:2]
                 # Rows [x1, y1, x2, y2, track_id, score, cls, idx], Kalman boxes
@@ -197,13 +206,18 @@ class RfdetrDetector:
         tracker_path: Ultralytics tracker config (e.g. ``tracker.yaml``).
         threshold: RF-DETR confidence threshold.
         batch_size: Frames per predict call.
+        precision: See :func:`~bird_cv.core.precision.autocast`.
     """
 
     model_path: Path | str
     tracker_path: Path | str
     threshold: float = 0.05
     batch_size: int = 16
+    precision: str = "fp32"
     _model: Any = field(default=None, init=False, repr=False)
+
+    def __post_init__(self) -> None:
+        autocast(self.precision)  # reject a bad value before any video
 
     def frame_tracker(self) -> RfdetrFrameTracker:
         """A fresh tracker for one stream; all share one loaded model."""
@@ -212,4 +226,6 @@ class RfdetrDetector:
         cfg = IterableSimpleNamespace(**YAML.load(str(self.tracker_path)))
         # frame_rate=30 as in Ultralytics' model.track
         tracker = TRACKER_MAP[cfg.tracker_type](args=cfg, frame_rate=30)
-        return RfdetrFrameTracker(self._model, tracker, self.threshold, self.batch_size)
+        return RfdetrFrameTracker(
+            self._model, tracker, self.threshold, self.batch_size, self.precision
+        )
