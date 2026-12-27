@@ -1,4 +1,4 @@
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
 from typing import ClassVar, Literal
 
@@ -7,8 +7,10 @@ import numpy as np
 import pytest
 
 import bird_cv.inference.chunks as chunks
+import bird_cv.inference.pipeline as pipeline
 from bird_cv.classification.types import FramePrediction
 from bird_cv.core.labels import Behaviors
+from bird_cv.core.layout import InferRun
 from bird_cv.detection.types import Detection
 from bird_cv.core.timing import StageTimer
 from bird_cv.inference.cages import (
@@ -201,3 +203,54 @@ def test_cage_input_classifies_every_cage_frame_without_a_detector(
     assert preds.height == 20
     assert (preds["label"] == "resting").all()
     assert preds["bbox_left"].is_null().all()
+
+
+class RecordingDetector:
+    """One fixed box per frame; records the pixel value of each frame it gets."""
+
+    def __init__(self) -> None:
+        self.seen: list[int] = []
+
+    def frame_tracker(self) -> "RecordingDetector":
+        return self
+
+    def track(self, frames: Iterable[np.ndarray], frame_offset: int) -> list[Detection]:
+        frames = list(frames)
+        self.seen += [int(f[0, 0, 0]) for f in frames]
+        return [
+            Detection(frame_offset + i, 1, 0.4, 0.4, 0.2, 0.2, 0.9, "bird")
+            for i in range(len(frames))
+        ]
+
+
+def test_detect_every_third_frame_and_gap_fill_the_rest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Chunks of 4 don't line up with the detection stride of 3
+    video = [np.full((8, 8, 3), f, dtype=np.uint8) for f in range(11)]
+    monkeypatch.setattr(
+        pipeline,
+        "iter_chunks",
+        lambda path, size: ((s, video[s : s + size]) for s in range(0, 11, size)),
+    )
+    masks = CageMasks()
+    masks.add([(0, {"0": np.ones((8, 8), dtype=bool)})])
+    detector = RecordingDetector()
+    boxes, n_frames = pipeline._track(
+        detector,
+        "cam",
+        "vid",
+        tmp_path / "std.mp4",
+        masks,
+        masks.cage_frame_shapes(),
+        11,
+        InferConfig(chunk_frames=4, gap_fill_frames=0, detect_every=3),
+        StageTimer(),
+        InferRun(tmp_path),
+    )
+    assert detector.seen == [0, 3, 6, 9]
+    assert n_frames == 11
+    # Frame 10 follows the last detected frame, so no gap closes over it
+    assert [b.frame if b else None for b in boxes["0"]] == [
+        0, 0, 0, 3, 3, 3, 6, 6, 6, 9, None,
+    ]  # fmt: skip
